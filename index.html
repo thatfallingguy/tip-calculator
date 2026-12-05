@@ -63,6 +63,24 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .pctbox input{text-align:right;padding-right:2px}
 .pctbox span{padding:0 14px 0 2px}
 .src{color:var(--pmute);font-size:13px;margin:8px 0 0;line-height:1.45}
+.scan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;width:0;background:var(--bg);transition:width .2s}
+.items{margin-top:14px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) 6.2em 44px;gap:8px;margin-bottom:8px;align-items:center}
+.it input{min-height:44px;border:2px solid var(--line);border-radius:10px;background:var(--panel);color:var(--pink);font:16px Rubik,sans-serif;padding:6px 10px;width:100%}
+.it input:focus{outline:0;border-color:var(--pink)}
+.it input.p{font-family:'IBM Plex Mono',monospace;text-align:right}
+.it input.bad{border-color:#b3261e}
+.x{width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--pink);font:600 20px Rubik,sans-serif;cursor:pointer;line-height:1}
+.ifoot{display:flex;flex-wrap:wrap;gap:10px}
+.ifoot .btn{flex:1 1 9em}
+.warn{background:var(--hi);color:#16110f;border-radius:8px;padding:10px 12px;font-size:14px;margin:4px 0 10px}
+.linkish{background:none;border:0;padding:0;margin-top:10px;min-height:44px;color:var(--pink);font:500 15px Rubik,sans-serif;text-decoration:underline;cursor:pointer}
+.money input[readonly]{color:var(--pmute)}
+.slip .itl{font-size:14px}
+.slip .itl span:first-child{overflow-wrap:anywhere}
+.btn:disabled{opacity:.55;cursor:wait}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
 .btn{min-height:44px;padding:0 18px;border-radius:10px;font:600 15px Rubik,sans-serif;cursor:pointer;border:2px solid var(--line);background:var(--panel);color:var(--pink)}
 .btn.main{background:var(--pink);color:var(--panel);border-color:var(--pink)}
@@ -97,7 +115,21 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
   <div class="grid">
     <form class="panel" id="f" novalidate>
       <div class="field">
-        <label for="bill">Bill before tax</label>
+        <span class="lab">Receipt photo <span class="hint">(optional, read on your phone)</span></span>
+        <div class="scan"><button type="button" class="btn main" id="camBtn">Scan receipt</button><button type="button" class="btn" id="pickBtn">Choose photo</button></div>
+        <input type="file" id="cam" accept="image/*" capture="environment" hidden><input type="file" id="pick" accept="image/*" hidden>
+        <div id="scanStat" hidden><p class="src" id="scanMsg" aria-live="polite"></p><div class="prog"><i id="scanBar"></i></div></div>
+        <div class="err" id="scanErr" role="alert"></div>
+        <div class="items" id="items" hidden>
+          <span class="lab">Items <span class="hint">(fix anything misread)</span></span>
+          <div id="itemList"></div>
+          <div class="warn" id="itemWarn" hidden></div>
+          <div class="ifoot"><button type="button" class="btn" id="addItem">Add item</button><button type="button" class="btn" id="clearItems">Remove all items</button></div>
+        </div>
+        <button type="button" class="linkish" id="startItems">Or type the items in yourself</button>
+      </div>
+      <div class="field">
+        <label for="bill" id="billLab">Bill before tax</label>
         <div class="money"><span class="cur">$</span><input id="bill" inputmode="decimal" autocomplete="off" value="86.40" aria-describedby="billErr"></div>
         <div class="err" id="billErr" role="alert"></div>
       </div>
@@ -132,6 +164,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
     <div class="slip" aria-live="polite" aria-label="Receipt">
       <h2>GUEST CHECK</h2>
       <div class="meta" id="date"></div>
+      <div id="rItems"></div>
       <div class="ln"><span>Subtotal</span><span id="rBill"></span></div>
       <div class="ln" id="rTaxRow" hidden><span id="rTaxLab">Tax</span><span id="rTax"></span></div>
       <div class="ln"><span id="rTipLab">Tip</span><span id="rTip"></span></div>
@@ -155,9 +188,11 @@ const PRESETS=[10,15,18,20,25];
 // Tax Foundation, "State and Local Sales Tax Rates, Midyear 2026", table as of July 1, 2026:
 // [state, state rate, average local rate, combined rate] in percent, copied from the published table.
 const RATES=[["Alabama","4.00","5.46","9.46"],["Alaska","0.00","1.82","1.82"],["Arizona","5.60","2.94","8.54"],["Arkansas","6.50","2.98","9.48"],["California","7.25","1.78","9.03"],["Colorado","2.90","4.99","7.89"],["Connecticut","6.35","0.00","6.35"],["Delaware","0.00","0.00","0.00"],["District of Columbia","6.00","0.00","6.00"],["Florida","6.00","0.98","6.98"],["Georgia","4.00","3.56","7.56"],["Hawaii","4.00","0.50","4.50"],["Idaho","6.00","0.03","6.03"],["Illinois","6.25","2.73","8.98"],["Indiana","7.00","0.00","7.00"],["Iowa","6.00","0.94","6.94"],["Kansas","6.50","2.21","8.71"],["Kentucky","6.00","0.00","6.00"],["Louisiana","5.00","5.13","10.13"],["Maine","5.50","0.00","5.50"],["Maryland","6.00","0.00","6.00"],["Massachusetts","6.25","0.00","6.25"],["Michigan","6.00","0.00","6.00"],["Minnesota","6.88","1.26","8.14"],["Mississippi","7.00","0.06","7.06"],["Missouri","4.23","4.22","8.44"],["Montana","0.00","0.00","0.00"],["Nebraska","5.50","1.48","6.98"],["Nevada","6.85","1.39","8.24"],["New Hampshire","0.00","0.00","0.00"],["New Jersey","6.63","-0.02","6.60"],["New Mexico","4.88","2.80","7.68"],["New York","4.00","4.54","8.54"],["North Carolina","4.75","2.35","7.10"],["North Dakota","5.00","2.09","7.09"],["Ohio","5.75","1.54","7.29"],["Oklahoma","4.50","4.56","9.06"],["Oregon","0.00","0.00","0.00"],["Pennsylvania","6.00","0.34","6.34"],["Rhode Island","7.00","0.00","7.00"],["South Carolina","6.00","1.49","7.49"],["South Dakota","4.20","1.91","6.11"],["Tennessee","7.00","2.61","9.61"],["Texas","6.25","1.95","8.20"],["Utah","6.10","1.32","7.42"],["Vermont","6.00","0.43","6.43"],["Virginia","5.30","0.47","5.77"],["Washington","6.50","3.07","9.57"],["West Virginia","6.00","0.60","6.60"],["Wisconsin","5.00","0.72","5.72"],["Wyoming","4.00","1.39","5.39"]];
-const DEF={bill:'86.40',pct:20,n:3,pre:false,state:'',rate:'',round:false,cur:'$|dollar'};
+const DEF={bill:'86.40',pct:20,n:3,pre:false,state:'',rate:'',round:false,cur:'$|dollar',items:[],rTax:null,rSub:null};
 let st={...DEF};
 try{const s=JSON.parse(localStorage.getItem('tipcalc2')||'null');if(s&&typeof s==='object')st={...DEF,...s}}catch(e){}
+if(!Array.isArray(st.items))st.items=[];
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const parse=v=>{const t=String(v).replace(/[^0-9.,]/g,'').replace(',','.');if(t==='')return null;const x=Number(t);return Number.isFinite(x)?x:NaN};
 const sym=()=>st.cur.split('|')[0];
@@ -165,18 +200,25 @@ const noCents=()=>sym()==='¥';
 const fmt=x=>sym()+(noCents()?Math.round(x).toLocaleString('en-US'):x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}));
 const row=()=>RATES.find(r=>r[0]===st.state);
 
-$('state').innerHTML='<option value="">No tax added</option>'+RATES.map(r=>`<option value="${r[0]}">${r[0]}  ${r[3]}%</option>`).join('');
+$('state').innerHTML='<option value="">No tax added</option><option value="__receipt">From the receipt</option>'+RATES.map(r=>`<option value="${r[0]}">${r[0]}  ${r[3]}%</option>`).join('');
 $('chips').innerHTML=PRESETS.map(p=>`<button type="button" class="chip" data-p="${p}" aria-pressed="false">${p}%</button>`).join('');
 const d=new Date();
 $('date').textContent=d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})+'  '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 
+const itemPrice=it=>{const t=String(it.p).trim();if(t==='')return 0;if(!/^-?\s*[$€£¥₹]?\s*-?\d*([.,]\d{1,2})?$/.test(t)||!/\d/.test(t))return NaN;const neg=/^-/.test(t);const v=parse(t);return v===null||isNaN(v)?NaN:(neg?-v:v)};
+const itemsSum=()=>Math.round(st.items.reduce((a,it)=>a+itemPrice(it),0)*100)/100;
 function calc(){
-  const sub=parse(st.bill),n=st.n,pct=st.pct;
+  const useItems=st.items.length>0;
+  const sub=useItems?itemsSum():parse(st.bill),n=st.n,pct=st.pct;
+  if(useItems&&isNaN(sub))return{err:'items'};
   if(sub===null||isNaN(sub)||sub<0)return{err:'bill'};
-  let rate=0;
-  if(st.state){rate=parse(st.rate);if(rate===null)rate=0;if(isNaN(rate)||rate>30)return{err:'tax'}}
   const unit=noCents()?1:0.01,rnd=x=>Math.round(x/unit)*unit;
-  const tax=rnd(sub*rate/100);
+  let rate=0,tax;
+  if(st.state==='__receipt'){tax=st.rTax||0;rate=sub>0?tax/sub*100:0}
+  else{
+    if(st.state){rate=parse(st.rate);if(rate===null)rate=0;if(isNaN(rate)||rate>30)return{err:'tax'}}
+    tax=rnd(sub*rate/100);
+  }
   const base=st.pre?sub:sub+tax;
   let tip=rnd(base*pct/100);
   let total=sub+tax+tip,share=total/n;
@@ -188,25 +230,29 @@ function calc(){
 
 let last='';
 function render(){
-  const r=calc(),R=row();
+  const r=calc(),R=row(),fromR=st.state==='__receipt';
+  $('state').querySelector('[value=__receipt]').hidden=st.rTax===null;
+  if(fromR&&st.rTax===null)st.state='';
   $('pct').value=st.pct;$('pctOut').textContent=st.pct+'%';
   $('pct').style.setProperty('--p',(st.pct/40*100)+'%');
   for(const c of $('chips').children)c.setAttribute('aria-pressed',String(+c.dataset.p===st.pct));
   $('n').textContent=st.n;$('nWord').textContent=st.n===1?'person':'people';
   $('minus').disabled=st.n<=1;
-  $('state').value=st.state;$('rate').disabled=!st.state;
-  if(document.activeElement!==$('rate'))$('rate').value=st.state?st.rate:'';
-  $('src').textContent=R?(+R[3]===0?R[0]+' has no state or average local sales tax in this table. ':'Average for '+R[0]+': '+R[1]+'% state + '+R[2]+'% average local. ')+'Your city\'s rate, or a separate restaurant meals tax, may differ, so change the number to match your receipt if needed. Source: Tax Foundation, July 1, 2026.':'Pick your state to add sales tax, or leave this if your bill already includes it.';
+  $('state').value=st.state;$('rate').disabled=!st.state||fromR;
+  if(document.activeElement!==$('rate'))$('rate').value=fromR?(r.err?'':r.rate.toFixed(2)):st.state?st.rate:'';
+  $('src').textContent=fromR?'Using the tax printed on your receipt: '+fmt(st.rTax||0)+'.':R?(+R[3]===0?R[0]+' has no state or average local sales tax in this table. ':'Average for '+R[0]+': '+R[1]+'% state + '+R[2]+'% average local. ')+'Your city\'s rate, or a separate restaurant meals tax, may differ, so change the number to match your receipt if needed. Source: Tax Foundation, July 1, 2026.':'Pick your state to add sales tax, or leave this if your bill already includes it.';
   $('preRow').hidden=!(st.state&&r.rate>0);
+  renderItemsMeta(r);
   $('pre').checked=st.pre;$('round').checked=st.round;$('cur').value=st.cur;
   for(const e of document.querySelectorAll('.cur'))e.textContent=sym();
   for(const e of document.querySelectorAll('.unit'))e.textContent=st.cur.split('|')[1];
   $('billErr').textContent=r.err==='bill'?'Enter the bill as a number, like 86.40':'';
   $('taxErr').textContent=r.err==='tax'?'Enter the tax rate as a percent, like 8.25':'';
-  if(r.err){for(const id of['rBill','rTip','rTotal','rShare','barV'])$(id).textContent='—';$('rEff').textContent='';$('rTaxRow').hidden=true;return}
+  if(r.err==='items')$('billErr').textContent='Fix the item price in red above to see the total';
+  if(r.err){const m=r.err==='items'?'Fix the price in red':'Check the bill amount';$('rShareLab').textContent=m;$('barLab').textContent=m;$('rItems').innerHTML='';for(const id of['rBill','rTip','rTotal','rShare','barV'])$(id).textContent='—';$('rEff').textContent='';$('rTaxRow').hidden=true;return}
   $('rBill').textContent=fmt(r.sub);
-  $('rTaxRow').hidden=!(st.state&&r.rate>0);
-  $('rTaxLab').textContent='Tax '+r.rate+'%';$('rTax').textContent=fmt(r.tax);
+  $('rTaxRow').hidden=!(st.state&&r.tax>0);
+  $('rTaxLab').textContent=fromR?'Tax':'Tax '+r.rate+'%';$('rTax').textContent=fmt(r.tax);
   $('rTipLab').textContent='Tip '+st.pct+'%'+(r.tax>0?(st.pre?' (pre-tax)':' (after tax)'):'');
   $('rTip').textContent=fmt(r.tip);
   $('rTotal').textContent=fmt(r.total);
@@ -223,7 +269,55 @@ function render(){
   try{localStorage.setItem('tipcalc2',JSON.stringify(st))}catch(e){}
 }
 
-$('bill').addEventListener('input',e=>{st.bill=e.target.value;render()});
+function renderItemsMeta(r){
+  const has=st.items.length>0;
+  $('items').hidden=!has;$('startItems').hidden=has;
+  $('bill').readOnly=has;
+  $('billLab').textContent=has?'Bill before tax (items added up)':'Bill before tax';
+  if(has){const s=itemsSum();if(!isNaN(s))$('bill').value=noCents()?String(Math.round(s)):s.toFixed(2)}
+  else if(document.activeElement!==$('bill'))$('bill').value=st.bill;
+  const bad=[...$('itemList').querySelectorAll('.p')];bad.forEach((el,i)=>el.classList.toggle('bad',st.items[i]&&isNaN(itemPrice(st.items[i]))));
+  let w='';
+  if(has&&st.rSub!==null){const s=itemsSum();if(!isNaN(s)&&Math.abs(s-st.rSub)>0.009)w='Items add up to '+fmt(s)+', but the receipt\'s subtotal says '+fmt(st.rSub)+'. Check for a misread price or a missing line.'}
+  $('itemWarn').textContent=w;$('itemWarn').hidden=!w;
+  $('rItems').innerHTML=has&&!r.err?st.items.map(it=>{const v=itemPrice(it);return `<div class="ln itl"><span>${esc(it.n||'Item')}</span><span>${isNaN(v)?'?':esc(fmt(v))}</span></div>`}).join('')+'<hr class="rule">':'';
+}
+function drawItems(focusLast){
+  $('itemList').innerHTML=st.items.map((it,i)=>`<div class="it" data-i="${i}"><input class="n" id="itn${i}" value="${esc(it.n)}" aria-label="Item ${i+1} name" autocomplete="off"><input class="p" id="itp${i}" value="${esc(it.p)}" inputmode="decimal" aria-label="Item ${i+1} price" autocomplete="off"><button type="button" class="x" aria-label="Remove item ${i+1}">×</button></div>`).join('');
+  if(focusLast&&st.items.length)$('itn'+(st.items.length-1)).focus();
+}
+$('itemList').addEventListener('input',e=>{const row=e.target.closest('.it');if(!row)return;const it=st.items[+row.dataset.i];if(e.target.classList.contains('n'))it.n=e.target.value;else it.p=e.target.value;render()});
+$('itemList').addEventListener('click',e=>{const b=e.target.closest('.x');if(!b)return;st.items.splice(+b.closest('.it').dataset.i,1);drawItems();render()});
+$('addItem').addEventListener('click',()=>{st.items.push({n:'',p:''});drawItems(true);render()});
+$('startItems').addEventListener('click',()=>{st.items=[{n:'',p:''}];st.rSub=null;drawItems(true);render()});
+$('clearItems').addEventListener('click',()=>{st.items=[];st.rSub=null;st.rTax=null;if(st.state==='__receipt')st.state='';drawItems();render()});
+
+let scanLoad=null;
+const loadScan=()=>scanLoad||(scanLoad=new Promise((ok,fail)=>{const s=document.createElement('script');s.src='scan.js';s.onload=ok;s.onerror=()=>{scanLoad=null;fail(new Error('load'))};document.head.appendChild(s)}));
+async function scanFile(file){
+  if(!file)return;
+  $('scanErr').textContent='';$('toast').textContent='';$('scanStat').hidden=false;$('camBtn').disabled=$('pickBtn').disabled=true;
+  const prog=(msg,p)=>{$('scanMsg').textContent=msg+'… '+Math.round(p*100)+'%';$('scanBar').style.width=Math.round(p*100)+'%'};
+  prog('Loading the receipt reader',0);
+  try{
+    await loadScan();
+    const r=await window.ReceiptScan.read(file,prog);
+    if(!r.items.length){$('scanErr').textContent='Couldn\'t find any items with prices. Try again with the receipt flat, well lit and filling the photo, or type the items in.';return}
+    st.items=r.items.map(it=>({n:it.name,p:it.price===null?it.raw:noCents()?String(Math.round(it.price)):it.price.toFixed(2)}));
+    const unread=r.items.filter(it=>it.price===null).length;
+    st.rSub=r.subtotal;st.rTax=r.tax;
+    if(r.tax!==null)st.state='__receipt';
+    drawItems();render();
+    const bad=$('itemList').querySelector('.bad');if(bad)bad.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    $('toast').textContent='Found '+r.items.length+' item'+(r.items.length===1?'':'s')+(r.tax!==null?' and the tax':'')+'. '+(unread?unread+' price'+(unread>1?'s':'')+' couldn\'t be read: fix the red box'+(unread>1?'es':'')+'. ':'')+'Check them against the receipt.';
+  }catch(e){$('scanErr').textContent='The receipt reader couldn\'t run. If this is your first scan, you need to be online once so it can download.'}
+  finally{$('scanStat').hidden=true;$('camBtn').disabled=$('pickBtn').disabled=false;$('cam').value='';$('pick').value=''}
+}
+$('camBtn').addEventListener('click',()=>$('cam').click());
+$('pickBtn').addEventListener('click',()=>$('pick').click());
+$('cam').addEventListener('change',e=>scanFile(e.target.files[0]));
+$('pick').addEventListener('change',e=>scanFile(e.target.files[0]));
+$('bill').addEventListener('input',e=>{if(!st.items.length){st.bill=e.target.value;render()}});
 $('state').addEventListener('change',e=>{st.state=e.target.value;const R=row();st.rate=R?R[3]:'';render()});
 $('rate').addEventListener('input',e=>{st.rate=e.target.value;render()});
 $('pct').addEventListener('input',e=>{st.pct=+e.target.value;render()});
@@ -234,7 +328,7 @@ $('pre').addEventListener('change',e=>{st.pre=e.target.checked;render()});
 $('round').addEventListener('change',e=>{st.round=e.target.checked;render()});
 $('cur').addEventListener('change',e=>{st.cur=e.target.value;render()});
 $('f').addEventListener('submit',e=>e.preventDefault());
-$('reset').addEventListener('click',()=>{st={...st,bill:'',n:1,round:false};$('bill').value='';render();$('bill').focus();$('toast').textContent=''});
+$('reset').addEventListener('click',()=>{st={...st,bill:'',n:1,round:false,items:[],rSub:null,rTax:null,state:st.state==='__receipt'?'':st.state};drawItems();$('bill').value='';render();$('bill').focus();$('toast').textContent=''});
 $('copy').addEventListener('click',async()=>{
   const r=calc();if(r.err){$('toast').textContent='Fix the highlighted field first';return}
   const txt=`Subtotal ${fmt(r.sub)}`+(r.tax>0?` + tax ${fmt(r.tax)}`:'')+` + tip ${st.pct}% ${fmt(r.tip)} = ${fmt(r.total)}`+(r.n>1?`. Split ${r.n} ways: ${fmt(r.share)} each.`:'.');
@@ -242,6 +336,7 @@ $('copy').addEventListener('click',async()=>{
   catch(e){$('toast').textContent='Copy was blocked. Here it is: '+txt}
 });
 $('bill').value=st.bill;
+drawItems();
 render();
 if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 }
