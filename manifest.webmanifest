@@ -1,0 +1,16 @@
+{
+  "name": "Tip Calculator",
+  "short_name": "Tip Calc",
+  "description": "Add sales tax by state, pick a tip, split the bill.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#d7322a",
+  "theme_color": "#d7322a",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tip Calculator</title>
+<meta name="theme-color" content="#d7322a">
+<meta name="description" content="Add sales tax by state, pick a tip, split the bill.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday money tool, friendly and quick
+   IDEA a diner check: red-and-white tabletop, a thermal receipt slip handed over
+   PICTURE the receipt itself, large, printing the live tip, total and each share
+   COLOUR tomato red table, white paper, near-black ink, mustard accent on the share
+   TYPE Rubik for the controls and title, IBM Plex Mono on the receipt
+   LAYOUT laptop: controls left, receipt right; phone: title, receipt, controls, sticky share bar */
+:root{color-scheme:light dark;--bg:light-dark(#d7322a,#2b0e0c);--table:light-dark(#c42a23,#230a09);--paper:light-dark(#ffffff,#f1ece4);--ink:light-dark(#16110f,#16110f);--soft:light-dark(#6d625d,#6d625d);--panel:light-dark(#ffffff,#3a1714);--pink:light-dark(#16110f,#f6e9e6);--pmute:light-dark(#6d625d,#c9aea9);--line:light-dark(#e6dcd8,#5a2b26);--acc:#ffc629;--hi:light-dark(#fff1c2,#fff1c2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--pink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;background-image:repeating-linear-gradient(90deg,transparent 0 48px,var(--table) 48px 96px),repeating-linear-gradient(0deg,transparent 0 48px,var(--table) 48px 96px);background-blend-mode:multiply}
+.wrap{max-width:1040px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
+h1{font:800 clamp(32px,5vw,48px)/1.05 Rubik,system-ui,sans-serif;letter-spacing:-.02em;color:#fff;margin:0 0 6px}
+.sub{color:#ffe3df;margin:0 0 24px;font-size:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.panel{background:var(--panel);color:var(--pink);border-radius:14px;padding:22px;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.field{margin-bottom:20px}
+.field:last-child{margin-bottom:0}
+label,.lab{display:block;font-weight:500;font-size:15px;margin-bottom:8px}
+.hint{color:var(--pmute);font-weight:400;font-size:13px}
+.money{display:flex;align-items:center;border:2px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.money:focus-within{border-color:var(--pink)}
+.money span{padding:0 4px 0 14px;font:600 20px 'IBM Plex Mono',monospace;color:var(--pmute)}
+.money input{flex:1;border:0;outline:0;background:transparent;color:var(--pink);font:600 22px 'IBM Plex Mono',monospace;padding:10px 12px 10px 2px;width:100%}
+.money.small span{font-size:16px}.money.small input{font-size:17px}
+.chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.chip{min-height:44px;border:2px solid var(--line);background:var(--panel);color:var(--pink);border-radius:10px;font:600 16px Rubik,sans-serif;cursor:pointer}
+.chip:hover{border-color:var(--pmute)}
+.chip[aria-pressed=true]{background:var(--pink);color:var(--panel);border-color:var(--pink)}
+.chip:focus-visible,.step:focus-visible,.btn:focus-visible,.tog input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.slide{display:flex;align-items:center;gap:12px;margin-top:12px}
+.slide output{font:700 18px 'IBM Plex Mono',monospace;white-space:nowrap;width:4.2em;text-align:right}
+input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:44px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--bg) var(--p,50%),var(--line) var(--p,50%))}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--bg) var(--p,50%),var(--line) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:#fff;border:3px solid var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--bg)}
+.people{display:flex;align-items:center;gap:10px}
+.step{width:48px;height:48px;border-radius:50%;border:2px solid var(--line);background:var(--panel);color:var(--pink);font:700 22px Rubik,sans-serif;cursor:pointer;line-height:1}
+.step:hover{border-color:var(--pmute)}
+.people b{font:700 26px 'IBM Plex Mono',monospace;min-width:2.2em;text-align:center}
+.tog{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:15px}
+.tog input{width:22px;height:22px;accent-color:var(--bg);flex:none;margin:0}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.taxrow{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:10px}
+.sel{width:100%;font-size:16px;text-align:left}
+.pctbox input{text-align:right;padding-right:2px}
+.pctbox span{padding:0 14px 0 2px}
+.src{color:var(--pmute);font-size:13px;margin:8px 0 0;line-height:1.45}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;font:600 15px Rubik,sans-serif;cursor:pointer;border:2px solid var(--line);background:var(--panel);color:var(--pink)}
+.btn.main{background:var(--pink);color:var(--panel);border-color:var(--pink)}
+.slip{position:relative;background:var(--paper);color:var(--ink);font:15px/1.5 'IBM Plex Mono',monospace;padding:28px 26px 34px;box-shadow:0 18px 0 -8px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.2);transform:rotate(.8deg);--z:radial-gradient(circle at 8px 0,transparent 7px,var(--paper) 7.5px)}
+.slip::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;background:var(--z);background-size:16px 10px}
+.slip h2{font:700 18px 'IBM Plex Mono',monospace;text-align:center;margin:0;letter-spacing:.04em}
+.slip .meta{text-align:center;color:var(--soft);font-size:13px;margin:2px 0 14px}
+.rule{border:0;border-top:2px dashed #cfc6c1;margin:12px 0}
+.ln{display:flex;justify-content:space-between;gap:12px}
+.ln span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ln.big{font-weight:700;font-size:18px}
+.mute{color:var(--soft)}
+.share{background:var(--hi);margin:16px -12px 0;padding:14px 12px;border-radius:4px;text-align:center}
+.share .k{font-size:14px}
+.share .v{display:block;font:700 clamp(40px,7vw,60px)/1.05 'IBM Plex Mono',monospace;letter-spacing:-.03em;white-space:nowrap}
+.share .e{font-size:13px;color:var(--soft)}
+.thanks{text-align:center;margin-top:16px;font-size:13px;color:var(--soft)}
+.bar{display:none}
+.toast{min-height:20px;font-size:13px;color:var(--pmute);margin-top:8px}
+.err{color:#b3261e;font-size:13px;margin-top:6px;min-height:0}
+:root[data-theme=dark] .err{color:#ffb4ab}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .err{color:#ffb4ab}}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.slip{order:-1;transform:none}.bar{display:flex;position:sticky;bottom:0;z-index:5;justify-content:space-between;align-items:center;gap:12px;background:var(--acc);color:#16110f;padding:12px max(4vw,16px) calc(12px + env(safe-area-inset-bottom,0px));font:600 15px Rubik,sans-serif;margin-top:20px}.bar b{font:700 22px 'IBM Plex Mono',monospace;white-space:nowrap}}
+@media(max-width:420px){.chips{grid-template-columns:repeat(3,minmax(0,1fr))}.row2{grid-template-columns:minmax(0,1fr)}.panel{padding:18px}.slip{padding:24px 18px 30px}}
+@media(prefers-reduced-motion:no-preference){.share .v{transition:color .2s}.share .v.flash{color:var(--bg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tip calculator</h1>
+  <p class="sub">Enter the bill, pick a tip, split it. The receipt updates as you go.</p>
+  <div class="grid">
+    <form class="panel" id="f" novalidate>
+      <div class="field">
+        <label for="bill">Bill before tax</label>
+        <div class="money"><span class="cur">$</span><input id="bill" inputmode="decimal" autocomplete="off" value="86.40" aria-describedby="billErr"></div>
+        <div class="err" id="billErr" role="alert"></div>
+      </div>
+      <div class="field">
+        <label for="state">Sales tax</label>
+        <div class="taxrow"><select id="state" class="btn sel"></select><div class="money small pctbox"><input id="rate" inputmode="decimal" autocomplete="off" aria-label="Tax rate percent"><span>%</span></div></div>
+        <p class="src" id="src"></p>
+        <div class="err" id="taxErr" role="alert"></div>
+      </div>
+      <div class="field">
+        <span class="lab">Tip</span>
+        <div class="chips" id="chips"></div>
+        <div class="slide"><input type="range" id="pct" min="0" max="40" step="1" value="20" aria-label="Tip percent"><output id="pctOut" for="pct">20%</output></div>
+      </div>
+      <div class="field">
+        <span class="lab">Splitting between</span>
+        <div class="people"><button type="button" class="step" id="minus" aria-label="One fewer person">−</button><b id="n" aria-live="polite">3</b><button type="button" class="step" id="plus" aria-label="One more person">+</button><span class="hint" id="nWord">people</span></div>
+      </div>
+      <div class="field">
+        <label class="tog" id="preRow"><input type="checkbox" id="pre"> <span>Tip on the amount before tax</span></label>
+        <label class="tog"><input type="checkbox" id="round"> <span>Round each share up to a whole <span class="unit">dollar</span></span></label>
+        <div class="row2" style="margin-top:6px">
+          <div><label for="cur">Currency</label>
+            <select id="cur" class="btn" style="width:100%;font-size:16px"><option value="$|dollar">$ dollar</option><option value="€|euro">€ euro</option><option value="£|pound">£ pound</option><option value="¥|yen">¥ yen</option><option value="₹|rupee">₹ rupee</option></select>
+          </div>
+        </div>
+      </div>
+      <div class="btns"><button type="button" class="btn main" id="copy">Copy summary</button><button type="button" class="btn" id="reset">Clear</button></div>
+      <div class="toast" id="toast" aria-live="polite"></div>
+    </form>
+
+    <div class="slip" aria-live="polite" aria-label="Receipt">
+      <h2>GUEST CHECK</h2>
+      <div class="meta" id="date"></div>
+      <div class="ln"><span>Subtotal</span><span id="rBill"></span></div>
+      <div class="ln" id="rTaxRow" hidden><span id="rTaxLab">Tax</span><span id="rTax"></span></div>
+      <div class="ln"><span id="rTipLab">Tip</span><span id="rTip"></span></div>
+      <hr class="rule">
+      <div class="ln big"><span>Total</span><span id="rTotal"></span></div>
+      <div class="share">
+        <span class="k" id="rShareLab">Each person pays</span>
+        <span class="v" id="rShare"></span>
+        <span class="e" id="rEff"></span>
+      </div>
+      <div class="thanks">Thank you, come again</div>
+    </div>
+  </div>
+</div>
+<div class="bar" id="bar"><span id="barLab">Each pays</span><b id="barV"></b></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PRESETS=[10,15,18,20,25];
+// Tax Foundation, "State and Local Sales Tax Rates, Midyear 2026", table as of July 1, 2026:
+// [state, state rate, average local rate, combined rate] in percent, copied from the published table.
+const RATES=[["Alabama","4.00","5.46","9.46"],["Alaska","0.00","1.82","1.82"],["Arizona","5.60","2.94","8.54"],["Arkansas","6.50","2.98","9.48"],["California","7.25","1.78","9.03"],["Colorado","2.90","4.99","7.89"],["Connecticut","6.35","0.00","6.35"],["Delaware","0.00","0.00","0.00"],["District of Columbia","6.00","0.00","6.00"],["Florida","6.00","0.98","6.98"],["Georgia","4.00","3.56","7.56"],["Hawaii","4.00","0.50","4.50"],["Idaho","6.00","0.03","6.03"],["Illinois","6.25","2.73","8.98"],["Indiana","7.00","0.00","7.00"],["Iowa","6.00","0.94","6.94"],["Kansas","6.50","2.21","8.71"],["Kentucky","6.00","0.00","6.00"],["Louisiana","5.00","5.13","10.13"],["Maine","5.50","0.00","5.50"],["Maryland","6.00","0.00","6.00"],["Massachusetts","6.25","0.00","6.25"],["Michigan","6.00","0.00","6.00"],["Minnesota","6.88","1.26","8.14"],["Mississippi","7.00","0.06","7.06"],["Missouri","4.23","4.22","8.44"],["Montana","0.00","0.00","0.00"],["Nebraska","5.50","1.48","6.98"],["Nevada","6.85","1.39","8.24"],["New Hampshire","0.00","0.00","0.00"],["New Jersey","6.63","-0.02","6.60"],["New Mexico","4.88","2.80","7.68"],["New York","4.00","4.54","8.54"],["North Carolina","4.75","2.35","7.10"],["North Dakota","5.00","2.09","7.09"],["Ohio","5.75","1.54","7.29"],["Oklahoma","4.50","4.56","9.06"],["Oregon","0.00","0.00","0.00"],["Pennsylvania","6.00","0.34","6.34"],["Rhode Island","7.00","0.00","7.00"],["South Carolina","6.00","1.49","7.49"],["South Dakota","4.20","1.91","6.11"],["Tennessee","7.00","2.61","9.61"],["Texas","6.25","1.95","8.20"],["Utah","6.10","1.32","7.42"],["Vermont","6.00","0.43","6.43"],["Virginia","5.30","0.47","5.77"],["Washington","6.50","3.07","9.57"],["West Virginia","6.00","0.60","6.60"],["Wisconsin","5.00","0.72","5.72"],["Wyoming","4.00","1.39","5.39"]];
+const DEF={bill:'86.40',pct:20,n:3,pre:false,state:'',rate:'',round:false,cur:'$|dollar'};
+let st={...DEF};
+try{const s=JSON.parse(localStorage.getItem('tipcalc2')||'null');if(s&&typeof s==='object')st={...DEF,...s}}catch(e){}
+
+const parse=v=>{const t=String(v).replace(/[^0-9.,]/g,'').replace(',','.');if(t==='')return null;const x=Number(t);return Number.isFinite(x)?x:NaN};
+const sym=()=>st.cur.split('|')[0];
+const noCents=()=>sym()==='¥';
+const fmt=x=>sym()+(noCents()?Math.round(x).toLocaleString('en-US'):x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}));
+const row=()=>RATES.find(r=>r[0]===st.state);
+
+$('state').innerHTML='<option value="">No tax added</option>'+RATES.map(r=>`<option value="${r[0]}">${r[0]}  ${r[3]}%</option>`).join('');
+$('chips').innerHTML=PRESETS.map(p=>`<button type="button" class="chip" data-p="${p}" aria-pressed="false">${p}%</button>`).join('');
+const d=new Date();
+$('date').textContent=d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})+'  '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+
+function calc(){
+  const sub=parse(st.bill),n=st.n,pct=st.pct;
+  if(sub===null||isNaN(sub)||sub<0)return{err:'bill'};
+  let rate=0;
+  if(st.state){rate=parse(st.rate);if(rate===null)rate=0;if(isNaN(rate)||rate>30)return{err:'tax'}}
+  const unit=noCents()?1:0.01,rnd=x=>Math.round(x/unit)*unit;
+  const tax=rnd(sub*rate/100);
+  const base=st.pre?sub:sub+tax;
+  let tip=rnd(base*pct/100);
+  let total=sub+tax+tip,share=total/n;
+  if(st.round){share=Math.ceil(share-1e-9);total=share*n;tip=total-sub-tax}
+  else{share=Math.ceil(share/unit-1e-9)*unit}
+  const eff=base>0?tip/base*100:0;
+  return{sub,rate,tax,base,tip,total,share,eff,n,pct};
+}
+
+let last='';
+function render(){
+  const r=calc(),R=row();
+  $('pct').value=st.pct;$('pctOut').textContent=st.pct+'%';
+  $('pct').style.setProperty('--p',(st.pct/40*100)+'%');
+  for(const c of $('chips').children)c.setAttribute('aria-pressed',String(+c.dataset.p===st.pct));
+  $('n').textContent=st.n;$('nWord').textContent=st.n===1?'person':'people';
+  $('minus').disabled=st.n<=1;
+  $('state').value=st.state;$('rate').disabled=!st.state;
+  if(document.activeElement!==$('rate'))$('rate').value=st.state?st.rate:'';
+  $('src').textContent=R?(+R[3]===0?R[0]+' has no state or average local sales tax in this table. ':'Average for '+R[0]+': '+R[1]+'% state + '+R[2]+'% average local. ')+'Your city\'s rate, or a separate restaurant meals tax, may differ, so change the number to match your receipt if needed. Source: Tax Foundation, July 1, 2026.':'Pick your state to add sales tax, or leave this if your bill already includes it.';
+  $('preRow').hidden=!(st.state&&r.rate>0);
+  $('pre').checked=st.pre;$('round').checked=st.round;$('cur').value=st.cur;
+  for(const e of document.querySelectorAll('.cur'))e.textContent=sym();
+  for(const e of document.querySelectorAll('.unit'))e.textContent=st.cur.split('|')[1];
+  $('billErr').textContent=r.err==='bill'?'Enter the bill as a number, like 86.40':'';
+  $('taxErr').textContent=r.err==='tax'?'Enter the tax rate as a percent, like 8.25':'';
+  if(r.err){for(const id of['rBill','rTip','rTotal','rShare','barV'])$(id).textContent='—';$('rEff').textContent='';$('rTaxRow').hidden=true;return}
+  $('rBill').textContent=fmt(r.sub);
+  $('rTaxRow').hidden=!(st.state&&r.rate>0);
+  $('rTaxLab').textContent='Tax '+r.rate+'%';$('rTax').textContent=fmt(r.tax);
+  $('rTipLab').textContent='Tip '+st.pct+'%'+(r.tax>0?(st.pre?' (pre-tax)':' (after tax)'):'');
+  $('rTip').textContent=fmt(r.tip);
+  $('rTotal').textContent=fmt(r.total);
+  const solo=r.n===1;
+  $('rShareLab').textContent=solo?'You pay':'Each of '+r.n+' pays';
+  $('barLab').textContent=solo?'You pay':'Each of '+r.n+' pays';
+  $('rShare').textContent=fmt(r.share);$('barV').textContent=fmt(r.share);
+  const notes=[];
+  if(st.round)notes.push('rounded up, tip works out to '+r.eff.toFixed(1)+'%');
+  else if(!solo&&Math.abs(r.share*r.n-r.total)>0.004)notes.push(noCents()?'shares rounded up to the whole yen':'shares rounded up to the cent');
+  $('rEff').textContent=notes.join('');
+  const key=fmt(r.share);
+  if(key!==last){const v=$('rShare');v.classList.add('flash');setTimeout(()=>v.classList.remove('flash'),200);last=key}
+  try{localStorage.setItem('tipcalc2',JSON.stringify(st))}catch(e){}
+}
+
+$('bill').addEventListener('input',e=>{st.bill=e.target.value;render()});
+$('state').addEventListener('change',e=>{st.state=e.target.value;const R=row();st.rate=R?R[3]:'';render()});
+$('rate').addEventListener('input',e=>{st.rate=e.target.value;render()});
+$('pct').addEventListener('input',e=>{st.pct=+e.target.value;render()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b){st.pct=+b.dataset.p;render()}});
+$('minus').addEventListener('click',()=>{if(st.n>1){st.n--;render()}});
+$('plus').addEventListener('click',()=>{if(st.n<50){st.n++;render()}});
+$('pre').addEventListener('change',e=>{st.pre=e.target.checked;render()});
+$('round').addEventListener('change',e=>{st.round=e.target.checked;render()});
+$('cur').addEventListener('change',e=>{st.cur=e.target.value;render()});
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('reset').addEventListener('click',()=>{st={...st,bill:'',n:1,round:false};$('bill').value='';render();$('bill').focus();$('toast').textContent=''});
+$('copy').addEventListener('click',async()=>{
+  const r=calc();if(r.err){$('toast').textContent='Fix the highlighted field first';return}
+  const txt=`Subtotal ${fmt(r.sub)}`+(r.tax>0?` + tax ${fmt(r.tax)}`:'')+` + tip ${st.pct}% ${fmt(r.tip)} = ${fmt(r.total)}`+(r.n>1?`. Split ${r.n} ways: ${fmt(r.share)} each.`:'.');
+  try{await navigator.clipboard.writeText(txt);$('toast').textContent='Copied: '+txt}
+  catch(e){$('toast').textContent='Copy was blocked. Here it is: '+txt}
+});
+$('bill').value=st.bill;
+render();
+if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+}
+</script>
+</body>
+</html>

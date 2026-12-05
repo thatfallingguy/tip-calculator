@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#d7322a"/>
+  <g fill="#c42a23"><rect x="0" y="0" width="128" height="512"/><rect x="256" y="0" width="128" height="512"/></g>
+  <g fill="#b0231d" opacity=".55"><rect x="0" y="0" width="512" height="128"/><rect x="0" y="256" width="512" height="128"/></g>
+  <g transform="rotate(4 256 256)">
+    <path d="M150 96h212v300l-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14z" fill="#000" opacity=".22" transform="translate(6 10)"/>
+    <path d="M150 96h212v300l-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14-13.25 14-13.25-14z" fill="#fff"/>
+    <rect x="180" y="130" width="152" height="14" rx="7" fill="#16110f"/>
+    <rect x="180" y="164" width="96" height="10" rx="5" fill="#b9aea9"/>
+    <rect x="292" y="164" width="40" height="10" rx="5" fill="#b9aea9"/>
+    <rect x="180" y="190" width="80" height="10" rx="5" fill="#b9aea9"/>
+    <rect x="292" y="190" width="40" height="10" rx="5" fill="#b9aea9"/>
+    <rect x="170" y="230" width="172" height="130" rx="8" fill="#ffc629"/>
+    <text x="256" y="335" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="112" fill="#16110f">%</text>
+  </g>
+</svg>
